@@ -90,7 +90,12 @@ class ControlCenterController(private val service: AccessibilityService) {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
             if (cameraId == torchId) {
                 torchOn = enabled
-                refreshState()
+                try {
+                    refreshState()
+                } catch (e: Exception) {
+                    // A panel refresh must never take the whole service down
+                    e.printStackTrace()
+                }
             }
         }
     }
@@ -329,8 +334,14 @@ class ControlCenterController(private val service: AccessibilityService) {
             wifiOn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
                     (service.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).isWifiEnabled,
             soundOn = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL,
-            bluetoothOn = (service.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager)
-                .adapter?.isEnabled == true,
+            // Android 11 and older want the BLUETOOTH permission to answer this; the panel is for Android 12+,
+            // so on older versions the answer is simply "off" instead of crashing the service
+            bluetoothOn = try {
+                (service.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager)
+                    .adapter?.isEnabled == true
+            } catch (_: SecurityException) {
+                false
+            },
             rotationLocked = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0,
             airplane = Settings.Global.getInt(resolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1,
             flashlight = torchOn,

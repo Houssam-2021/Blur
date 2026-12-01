@@ -388,6 +388,8 @@ fun HomeScreen(
 fun SettingsScreen(
     liquidLook: Boolean,
     onLook: (Boolean) -> Unit,
+    realtimeGlass: Boolean,
+    onRealtime: (Boolean) -> Unit,
     controlCenterOn: Boolean,
     controlCenterSupported: Boolean,
     dockOn: Boolean,
@@ -433,6 +435,15 @@ fun SettingsScreen(
                     title = "Glass", subtitle = "Clear glass, turns thin when you hold the button",
                     selected = liquidLook, style = 1,
                     onClick = { onLook(true) }, modifier = Modifier.weight(1f)
+                )
+            }
+            if (liquidLook && android.os.Build.VERSION.SDK_INT >= 30) {
+                Spacer(Modifier.height(10.dp))
+                SwitchRow(
+                    Icons.Rounded.Tune, "Real-time glass",
+                    if (android.os.Build.VERSION.SDK_INT >= 33) "The glass bends and tints what is behind the bar. Turn off to save a little battery."
+                    else "The glass bends and tints what is behind the bar. On Android 11 and 12 your phone's processor does the work, so it uses a little more battery.",
+                    realtimeGlass, onRealtime
                 )
             }
 

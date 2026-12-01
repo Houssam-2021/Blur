@@ -35,8 +35,15 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.miui.volumebar.util.LookStore
+import kotlin.math.roundToInt
 
 /**
  * The second look for the volume bar: a smoky liquid-glass pill. The empty part is thick glass that
@@ -197,7 +204,13 @@ fun GlassPill(
             }
         }
     }
-    val runtime: Any? = remember { if (Build.VERSION.SDK_INT >= 33) GlassPillShader.create() else null }
+    val context = LocalContext.current
+    // Real-time glass can be switched off in Settings (it saves a little battery)
+    val realtime = remember { LookStore.realtime(context) }
+    val runtime: Any? = remember { if (Build.VERSION.SDK_INT >= 33 && realtime) GlassPillShader.create() else null }
+    // Android 11 and 12 have no RuntimeShader: the same glass is worked out on the processor instead
+    val cpu = remember { if (Build.VERSION.SDK_INT in 30..32 && realtime) GlassCpu() else null }
+    val cpuPhoto = remember(usable) { if (cpu != null && usable != null) GlassCpu.Photo(usable) else null }
 
     Box(
         modifier = modifier
@@ -205,7 +218,36 @@ fun GlassPill(
             .drawBehind {
                 val radiusPx = cornerRadius.toPx()
                 val f = fill.coerceIn(0f, 1f)
-                if (Build.VERSION.SDK_INT >= 33 && runtime != null && photo != null && usable != null) {
+                if (cpu != null && cpuPhoto != null && usable != null) {
+                    view.getLocationOnScreen(loc)
+                    val glass = cpu.render(
+                        cpuPhoto,
+                        usable.width / metrics.widthPixels.toFloat(), usable.height / metrics.heightPixels.toFloat(),
+                        loc[0] + topLeft.x, loc[1] + topLeft.y, size.width, size.height,
+                        radiusPx, 64.dp.toPx(), calm.coerceIn(0f, 1f), darken.coerceIn(0f, 1f)
+                    )
+                    if (glass != null) {
+                        val shape = Path().apply {
+                            addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radiusPx)))
+                        }
+                        clipPath(shape) {
+                            drawImage(
+                                glass.asImageBitmap(),
+                                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                                filterQuality = FilterQuality.Low
+                            )
+                            if (f > 0f) {
+                                val top = size.height * (1f - f)
+                                drawRect(
+                                    Color(0.975f, 0.98f, 0.99f, 0.94f),
+                                    topLeft = Offset(0f, top), size = Size(size.width, size.height - top)
+                                )
+                            }
+                        }
+                    } else {
+                        paintedGlass(radiusPx, f)
+                    }
+                } else if (Build.VERSION.SDK_INT >= 33 && runtime != null && photo != null && usable != null) {
                     view.getLocationOnScreen(loc)
                     drawRect(
                         GlassPillShader.brush(

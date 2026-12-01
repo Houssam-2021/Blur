@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 var controlCenterOn by remember { mutableStateOf(ControlCenterController.enabled(this)) }
                 var dockOn by remember { mutableStateOf(DockStore.enabled(this)) }
                 var liquidLook by remember { mutableStateOf(LookStore.glass(this)) }
+                var realtimeGlass by remember { mutableStateOf(LookStore.realtime(this)) }
                 var showSettings by remember { mutableStateOf(false) }
                 var showCustomize by remember { mutableStateOf(false) }
                 var showLicenses by remember { mutableStateOf(false) }
@@ -102,6 +103,11 @@ class MainActivity : ComponentActivity() {
                             onLook = {
                                 liquidLook = it
                                 LookStore.setGlass(this, it)
+                            },
+                            realtimeGlass = realtimeGlass,
+                            onRealtime = {
+                                realtimeGlass = it
+                                LookStore.setRealtime(this, it)
                             },
                             controlCenterOn = controlCenterOn,
                             controlCenterSupported = ControlCenterController.supported(),
